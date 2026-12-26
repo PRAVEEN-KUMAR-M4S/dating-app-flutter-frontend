@@ -4,6 +4,6 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
-    <!-- Local development uses http for the Firebase emulators and the Express API. -->
+    <!-- Local development uses http for the Express API on this computer. -->
     <application android:usesCleartextTraffic="true" />
 </manifest>

@@ -33,6 +33,7 @@ class _DiscoverViewState extends State<DiscoverView>
   Tween<double> _slideTween = Tween<double>(begin: 0, end: 0);
   double _dragX = 0;
   bool _animatingOut = false;
+  ProfileModel? _exiting;
 
   @override
   void initState() {
@@ -67,9 +68,7 @@ class _DiscoverViewState extends State<DiscoverView>
   }
 
   bool get _canInteract =>
-      !_animatingOut &&
-      !_controller.submitting.value &&
-      _controller.deck.isNotEmpty;
+      !_animatingOut && _exiting == null && _controller.deck.isNotEmpty;
 
   void _onDragStart(DragStartDetails details) {
     if (!_canInteract) return;
@@ -108,24 +107,30 @@ class _DiscoverViewState extends State<DiscoverView>
   }
 
   Future<void> _commit(Decision decision) async {
-    if (_animatingOut ||
-        _controller.submitting.value ||
-        _controller.deck.isEmpty) {
+    if (_animatingOut || _exiting != null || _controller.deck.isEmpty) {
       return;
     }
-    setState(() => _animatingOut = true);
+    final ProfileModel card = _controller.deck.first;
     final double flyOut = MediaQuery.sizeOf(context).width + 220;
+    setState(() {
+      _animatingOut = true;
+      _exiting = card;
+    });
+    // Start the save at once. The controller removes the card from the deck now,
+    // so the next card is ready when the fly-out ends.
     final Future<void> decisionFuture = _controller.decide(decision);
     await _animateDragTo(
       decision == Decision.accept ? flyOut : -flyOut,
-      duration: const Duration(milliseconds: 280),
+      duration: const Duration(milliseconds: 240),
+      curve: Curves.easeOut,
     );
-    await decisionFuture;
     if (!mounted) return;
     setState(() {
       _dragX = 0;
+      _exiting = null;
       _animatingOut = false;
     });
+    await decisionFuture;
   }
 
   @override
@@ -140,7 +145,7 @@ class _DiscoverViewState extends State<DiscoverView>
           onRetry: _controller.loadCandidates,
         );
       }
-      if (status == ScreenStatus.empty) {
+      if (status == ScreenStatus.empty && _exiting == null) {
         return EmptyStateView(
           icon: Icons.schedule_rounded,
           title: 'No more profiles',
@@ -151,10 +156,13 @@ class _DiscoverViewState extends State<DiscoverView>
       }
 
       final List<ProfileModel> deck = _controller.deck;
-      if (deck.isEmpty) return const SizedBox.shrink();
-      final ProfileModel top = deck.first;
+      final ProfileModel? top = deck.isNotEmpty ? deck.first : null;
       final ProfileModel? next = deck.length > 1 ? deck[1] : null;
-      final double progress = (_dragX.abs() / 110).clamp(0.0, 1.0);
+      final ProfileModel? exiting = _exiting;
+      if (top == null && exiting == null) return const SizedBox.shrink();
+      final double dragProgress = (_dragX.abs() / 110).clamp(0.0, 1.0);
+      final double progress = exiting != null ? 1.0 : dragProgress;
+      final double topX = exiting == null ? _dragX : 0;
 
       return Padding(
         padding: EdgeInsets.fromLTRB(side, 16, side, 8),
@@ -206,33 +214,46 @@ class _DiscoverViewState extends State<DiscoverView>
                         ),
                       ),
                     ),
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onHorizontalDragStart: _onDragStart,
-                    onHorizontalDragUpdate: _onDragUpdate,
-                    onHorizontalDragEnd: _onDragEnd,
-                    child: Transform.translate(
-                      offset: Offset(_dragX, 0),
-                      child: Transform.rotate(
-                        angle: _dragX * 0.05 * math.pi / 180,
-                        child: ProfileCard(
-                          profile: top,
-                          acceptProgress: _dragX > 0 ? progress : 0,
-                          declineProgress: _dragX < 0 ? progress : 0,
+                  if (top != null)
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onHorizontalDragStart: _onDragStart,
+                      onHorizontalDragUpdate: _onDragUpdate,
+                      onHorizontalDragEnd: _onDragEnd,
+                      child: Transform.translate(
+                        offset: Offset(topX, 0),
+                        child: Transform.rotate(
+                          angle: topX * 0.05 * math.pi / 180,
+                          child: ProfileCard(
+                            profile: top,
+                            acceptProgress: topX > 0 ? progress : 0,
+                            declineProgress: topX < 0 ? progress : 0,
+                          ),
                         ),
                       ),
                     ),
-                  ),
+                  if (exiting != null)
+                    IgnorePointer(
+                      child: Transform.translate(
+                        offset: Offset(_dragX, 0),
+                        child: Transform.rotate(
+                          angle: _dragX * 0.05 * math.pi / 180,
+                          child: ProfileCard(
+                            profile: exiting,
+                            acceptProgress: _dragX > 0 ? dragProgress : 0,
+                            declineProgress: _dragX < 0 ? dragProgress : 0,
+                          ),
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
             const SizedBox(height: 14),
-            Obx(
-              () => _ActionButtons(
-                enabled: !_controller.submitting.value,
-                onDecline: () => _commit(Decision.decline),
-                onAccept: () => _commit(Decision.accept),
-              ),
+            _ActionButtons(
+              enabled: !_animatingOut && exiting == null && top != null,
+              onDecline: () => _commit(Decision.decline),
+              onAccept: () => _commit(Decision.accept),
             ),
           ],
         ),

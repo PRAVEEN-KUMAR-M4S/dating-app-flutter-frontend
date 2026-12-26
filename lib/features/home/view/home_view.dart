@@ -4,6 +4,8 @@ import 'package:get/get.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../discover/controller/discover_controller.dart';
 import '../../discover/view/discover_view.dart';
+import '../../matches/controller/matches_controller.dart';
+import '../../matches/model/match_model.dart';
 import '../../matches/view/matches_view.dart';
 import '../../matches/view/widgets/match_overlay.dart';
 import '../../profile/controller/profile_controller.dart';
@@ -19,10 +21,20 @@ class HomeView extends StatelessWidget {
   Widget build(BuildContext context) {
     final HomeController home = Get.find<HomeController>();
     final DiscoverController discover = Get.find<DiscoverController>();
+    final MatchesController matches = Get.find<MatchesController>();
     final ProfileController profile = Get.find<ProfileController>();
 
+    void closeMatchOverlay() {
+      discover.dismissMatch();
+      final MatchModel? incoming = matches.newMatch.value;
+      if (incoming != null) matches.markMatchSeen(incoming.id);
+    }
+
     return Obx(() {
-      final ProfileModel? matched = discover.matchedProfile.value;
+      // My own swipe shows the overlay at once. The other user gets it from the
+      // live matches list, so both users see a new match at the same time.
+      final ProfileModel? matched =
+          discover.matchedProfile.value ?? matches.newMatch.value?.profile;
       return Stack(
         children: <Widget>[
           Scaffold(
@@ -75,10 +87,10 @@ class HomeView extends StatelessWidget {
                 myName: profile.displayName.value,
                 myAvatarUrl: profile.avatarUrl.value,
                 onSendHello: () {
-                  discover.dismissMatch();
+                  closeMatchOverlay();
                   home.selectTab(HomeTabs.matches);
                 },
-                onKeepDiscovering: discover.dismissMatch,
+                onKeepDiscovering: closeMatchOverlay,
               ),
             ),
         ],

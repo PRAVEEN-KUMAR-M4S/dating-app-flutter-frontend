@@ -79,7 +79,7 @@ class SessionController extends GetxController {
     try {
       await _authRepository.logout();
     } catch (_) {
-      // The local session is cleared even if the fake call fails.
+      // The local session is cleared even if the logout call fails.
     }
     user.value = null;
     Get.offAllNamed(Routes.login);

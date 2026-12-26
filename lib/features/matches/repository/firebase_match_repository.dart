@@ -27,7 +27,6 @@ class FirebaseMatchRepository implements MatchRepository {
     StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? matchesSub;
     bool refreshing = false;
     bool refreshQueued = false;
-    bool firstSnapshot = true;
 
     Future<void> refresh() async {
       if (controller.isClosed) return;
@@ -60,11 +59,9 @@ class FirebaseMatchRepository implements MatchRepository {
               .where('users', arrayContains: userId)
               .snapshots()
               .listen(
+                // Every change reloads the list, including the first snapshot.
+                // This way a match made during the first load is not missed.
                 (QuerySnapshot<Map<String, dynamic>> _) {
-                  if (firstSnapshot) {
-                    firstSnapshot = false;
-                    return;
-                  }
                   refresh();
                 },
                 onError: (Object _) {

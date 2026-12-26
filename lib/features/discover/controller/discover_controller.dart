@@ -18,7 +18,6 @@ class DiscoverController extends GetxController {
 
   final Rx<ScreenStatus> status = ScreenStatus.loading.obs;
   final RxList<ProfileModel> deck = <ProfileModel>[].obs;
-  final RxBool submitting = false.obs;
   final Rxn<ProfileModel> matchedProfile = Rxn<ProfileModel>();
   final Rxn<UiMessage> message = Rxn<UiMessage>();
   final RxString errorMessage = ''.obs;
@@ -43,9 +42,7 @@ class DiscoverController extends GetxController {
       return;
     }
     try {
-      final List<ProfileModel> list = await _repository.fetchCandidates(
-        userId,
-      );
+      final List<ProfileModel> list = await _repository.fetchCandidates(userId);
       if (isClosed) return;
       deck.assignAll(list);
       status.value = list.isEmpty ? ScreenStatus.empty : ScreenStatus.success;
@@ -60,14 +57,19 @@ class DiscoverController extends GetxController {
     }
   }
 
-  /// Saves my choice for the top card. Ignores calls while busy.
+  /// Saves my choice for the top card.
+  ///
+  /// The card leaves the deck at once, so the next card shows without waiting
+  /// for the network. If the request fails, the card comes back.
   Future<void> decide(Decision decision) async {
-    if (submitting.value || deck.isEmpty) return;
+    if (deck.isEmpty) return;
     final String userId = _userId;
     if (userId.isEmpty) return;
     final ProfileModel top = deck.first;
 
-    submitting.value = true;
+    deck.removeAt(0);
+    status.value = deck.isEmpty ? ScreenStatus.empty : ScreenStatus.success;
+
     try {
       final bool isMatch = await _repository.decide(
         userId: userId,
@@ -75,40 +77,35 @@ class DiscoverController extends GetxController {
         decision: decision,
       );
       if (isClosed) return;
-      if (deck.isNotEmpty && deck.first.id == top.id) {
-        deck.removeAt(0);
-      }
       if (isMatch) {
         matchedProfile.value = top;
       } else if (decision == Decision.accept) {
         _emit('You liked ${top.firstName}');
       }
-      status.value = deck.isEmpty ? ScreenStatus.empty : ScreenStatus.success;
     } on AppException catch (e) {
-      if (!isClosed) _emit(e.message);
+      if (isClosed) return;
+      _restore(top);
+      _emit(e.message);
     } catch (_) {
-      if (!isClosed) _emit(ErrorMessages.decideFailed);
-    } finally {
-      if (!isClosed) submitting.value = false;
+      if (isClosed) return;
+      _restore(top);
+      _emit(ErrorMessages.decideFailed);
     }
+  }
+
+  /// Puts a card back on top after a failed save.
+  void _restore(ProfileModel profile) {
+    if (deck.any((ProfileModel p) => p.id == profile.id)) return;
+    deck.insert(0, profile);
+    status.value = ScreenStatus.success;
   }
 
   void dismissMatch() {
     matchedProfile.value = null;
   }
 
-  /// Brings back declined profiles and loads the deck again.
+  /// Loads the remaining profiles again.
   Future<void> reload() async {
-    if (submitting.value) return;
-    final String userId = _userId;
-    if (userId.isEmpty) return;
-    status.value = ScreenStatus.loading;
-    try {
-      await _repository.restoreDeclined(userId);
-    } catch (_) {
-      // The reload below shows any error.
-    }
-    if (isClosed) return;
     await loadCandidates();
   }
 

@@ -66,10 +66,4 @@ class FirebaseDiscoverRepository implements DiscoverRepository {
     );
     return decision == Decision.accept && result['matched'] == true;
   }
-
-  @override
-  Future<void> restoreDeclined(String userId) async {
-    // Swipes are stored on the server and Firestore rules forbid client
-    // deletes. Reloading the deck only refreshes the remaining profiles.
-  }
 }

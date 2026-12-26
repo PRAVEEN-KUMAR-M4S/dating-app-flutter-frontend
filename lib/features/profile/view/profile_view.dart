@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -15,7 +14,6 @@ import '../../../core/widgets/profile_photo.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../../core/widgets/state_views.dart';
 import '../controller/profile_controller.dart';
-import 'widgets/debug_panel.dart';
 
 /// Screen 3: Profile (edit my details, Save, Logout).
 class ProfileView extends StatefulWidget {
@@ -80,10 +78,6 @@ class _ProfileViewState extends State<ProfileView> {
           _avatarSection(),
           const SizedBox(height: 20),
           _formCard(),
-          if (kDebugMode) ...<Widget>[
-            const SizedBox(height: 24),
-            const DebugPanel(),
-          ],
         ],
       );
     });

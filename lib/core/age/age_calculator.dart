@@ -24,7 +24,7 @@ class AgeCalculator {
   }
 
   /// A date of birth that gives exactly [years] today.
-  /// Used to build stable fake profile ages.
+  /// Used when the backend provides only an age.
   static DateTime dateForAge(int years, {DateTime? now}) {
     final DateTime today = now ?? DateTime.now();
     return DateTime(today.year - years, 1, 1);
