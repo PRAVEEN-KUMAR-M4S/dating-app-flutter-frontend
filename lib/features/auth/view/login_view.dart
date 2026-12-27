@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -47,7 +46,7 @@ class _LoginViewState extends State<LoginView> {
                   () => AppTextField(
                     controller: _auth.emailController,
                     label: 'Email',
-                    hint: 'you@example.com',
+                    hint: 'Enter your email',
                     keyboardType: TextInputType.emailAddress,
                     textInputAction: TextInputAction.next,
                     errorText: _auth.fieldErrors['email'],
@@ -93,18 +92,6 @@ class _LoginViewState extends State<LoginView> {
               ),
             ],
           ),
-          if (kDebugMode)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                'Test accounts: arjun@example.com or priya@example.com\n'
-                'Password: password123',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  fontSize: 11.5,
-                ),
-              ),
-            ),
         ],
       ),
     );

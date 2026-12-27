@@ -16,7 +16,6 @@ class AppTextField extends StatefulWidget {
     this.onSubmitted,
     this.maxLines = 1,
     this.autofillHints,
-    this.enabled = true,
   });
 
   final TextEditingController controller;
@@ -29,7 +28,6 @@ class AppTextField extends StatefulWidget {
   final ValueChanged<String>? onSubmitted;
   final int maxLines;
   final Iterable<String>? autofillHints;
-  final bool enabled;
 
   @override
   State<AppTextField> createState() => _AppTextFieldState();
@@ -61,7 +59,6 @@ class _AppTextFieldState extends State<AppTextField> {
         const SizedBox(height: 8),
         TextField(
           controller: widget.controller,
-          enabled: widget.enabled,
           obscureText: widget.obscure ? _obscure : false,
           keyboardType: widget.keyboardType,
           textInputAction: widget.textInputAction,

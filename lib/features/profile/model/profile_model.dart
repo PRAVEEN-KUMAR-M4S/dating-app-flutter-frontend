@@ -12,6 +12,7 @@ class ProfileModel {
     required this.dateOfBirth,
     this.interests = const <String>[],
     this.avatarUrl = '',
+    this.avatarPublicId = '',
   });
 
   final String id;
@@ -22,12 +23,11 @@ class ProfileModel {
   final DateTime dateOfBirth;
   final List<String> interests;
   final String avatarUrl;
+  final String avatarPublicId;
 
   int get age => AgeCalculator.age(dateOfBirth);
 
   String get firstName => NameUtils.firstName(fullName);
-
-  String get initials => NameUtils.initials(fullName);
 
   /// True when every field the app needs is filled.
   bool get isComplete =>
@@ -36,53 +36,4 @@ class ProfileModel {
       city.trim().isNotEmpty &&
       bio.trim().isNotEmpty &&
       interests.isNotEmpty;
-
-  ProfileModel copyWith({
-    String? fullName,
-    String? gender,
-    String? city,
-    String? bio,
-    DateTime? dateOfBirth,
-    List<String>? interests,
-    String? avatarUrl,
-  }) {
-    return ProfileModel(
-      id: id,
-      fullName: fullName ?? this.fullName,
-      gender: gender ?? this.gender,
-      city: city ?? this.city,
-      bio: bio ?? this.bio,
-      dateOfBirth: dateOfBirth ?? this.dateOfBirth,
-      interests: interests ?? this.interests,
-      avatarUrl: avatarUrl ?? this.avatarUrl,
-    );
-  }
-
-  Map<String, dynamic> toJson() => <String, dynamic>{
-    'id': id,
-    'fullName': fullName,
-    'gender': gender,
-    'city': city,
-    'bio': bio,
-    'dateOfBirth': dateOfBirth.toIso8601String(),
-    'interests': interests,
-    'avatarUrl': avatarUrl,
-  };
-
-  factory ProfileModel.fromJson(Map<String, dynamic> json) {
-    return ProfileModel(
-      id: json['id'] as String? ?? '',
-      fullName: json['fullName'] as String? ?? '',
-      gender: json['gender'] as String? ?? '',
-      city: json['city'] as String? ?? '',
-      bio: json['bio'] as String? ?? '',
-      dateOfBirth:
-          DateTime.tryParse(json['dateOfBirth'] as String? ?? '') ??
-          DateTime(2000, 1, 1),
-      interests: (json['interests'] as List<dynamic>? ?? const <dynamic>[])
-          .map((dynamic e) => e.toString())
-          .toList(),
-      avatarUrl: json['avatarUrl'] as String? ?? '',
-    );
-  }
 }

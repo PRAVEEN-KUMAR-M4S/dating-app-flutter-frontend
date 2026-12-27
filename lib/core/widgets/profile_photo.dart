@@ -1,5 +1,9 @@
-import 'package:flutter/material.dart';
+import 'dart:io';
 
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+
+import '../cloudinary/cloudinary_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/name_utils.dart';
 
@@ -12,16 +16,34 @@ class ProfilePhoto extends StatelessWidget {
     required this.name,
     this.fit = BoxFit.cover,
     this.textScale = 1.0,
+    this.deliveryWidth = CloudinaryService.detailWidth,
+    this.localFilePath = '',
   });
 
   final String imageUrl;
   final String name;
   final BoxFit fit;
   final double textScale;
+  final int deliveryWidth;
+
+  /// Local photo on the phone. Used for a preview before upload.
+  final String localFilePath;
 
   @override
   Widget build(BuildContext context) {
-    final String url = imageUrl.trim();
+    final String localPath = localFilePath.trim();
+    if (localPath.isNotEmpty) {
+      return Image.file(
+        File(localPath),
+        fit: fit,
+        width: double.infinity,
+        height: double.infinity,
+        errorBuilder: (BuildContext context, Object error, StackTrace? stack) {
+          return _PhotoFallback(name: name, textScale: textScale);
+        },
+      );
+    }
+    final String url = _deliveryUrl();
     if (url.isEmpty) {
       return _PhotoFallback(name: name, textScale: textScale);
     }
@@ -37,6 +59,17 @@ class ProfilePhoto extends StatelessWidget {
       errorBuilder: (BuildContext context, Object error, StackTrace? stack) {
         return _PhotoFallback(name: name, textScale: textScale);
       },
+    );
+  }
+
+  /// Ask Cloudinary for a small WebP/JPEG at a fixed width.
+  String _deliveryUrl() {
+    final String raw = imageUrl.trim();
+    if (raw.isEmpty) return '';
+    if (!Get.isRegistered<CloudinaryService>()) return raw;
+    return Get.find<CloudinaryService>().getOptimizedUrl(
+      raw,
+      width: deliveryWidth,
     );
   }
 }
@@ -87,6 +120,8 @@ class ProfileAvatar extends StatelessWidget {
     this.size = 96,
     this.borderWidth = 4,
     this.borderColor = Colors.white,
+    this.deliveryWidth = CloudinaryService.thumbnailWidth,
+    this.localFilePath = '',
   });
 
   final String imageUrl;
@@ -94,6 +129,10 @@ class ProfileAvatar extends StatelessWidget {
   final double size;
   final double borderWidth;
   final Color borderColor;
+  final int deliveryWidth;
+
+  /// Local photo on the phone. Used for a preview before upload.
+  final String localFilePath;
 
   @override
   Widget build(BuildContext context) {
@@ -117,6 +156,8 @@ class ProfileAvatar extends StatelessWidget {
           imageUrl: imageUrl,
           name: name,
           textScale: size / 96,
+          deliveryWidth: deliveryWidth,
+          localFilePath: localFilePath,
         ),
       ),
     );

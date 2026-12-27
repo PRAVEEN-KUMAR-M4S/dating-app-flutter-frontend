@@ -74,10 +74,7 @@ class BrandHeader extends StatelessWidget {
           ),
         ),
         SizedBox(height: compact ? 12 : 16),
-        Text(
-          'Kindred',
-          style: Theme.of(context).textTheme.headlineSmall,
-        ),
+        Text('Kindred', style: Theme.of(context).textTheme.headlineSmall),
         const SizedBox(height: 4),
         Text(
           'Meaningful connections for adults',

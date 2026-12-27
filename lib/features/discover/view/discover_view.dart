@@ -60,7 +60,9 @@ class _DiscoverViewState extends State<DiscoverView>
 
   void _showMessage(UiMessage? message) {
     if (message == null || !mounted) return;
-    final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(context);
+    final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(
+      context,
+    );
     if (messenger == null) return;
     messenger
       ..hideCurrentSnackBar()
@@ -151,13 +153,14 @@ class _DiscoverViewState extends State<DiscoverView>
           title: 'No more profiles',
           message: "You've seen everyone nearby for now. Check back soon.",
           actionLabel: 'Reload profiles',
-          onAction: _controller.reload,
+          onAction: _controller.loadCandidates,
         );
       }
 
       final List<ProfileModel> deck = _controller.deck;
       final ProfileModel? top = deck.isNotEmpty ? deck.first : null;
       final ProfileModel? next = deck.length > 1 ? deck[1] : null;
+      final ProfileModel? third = deck.length > 2 ? deck[2] : null;
       final ProfileModel? exiting = _exiting;
       if (top == null && exiting == null) return const SizedBox.shrink();
       final double dragProgress = (_dragX.abs() / 110).clamp(0.0, 1.0);
@@ -200,19 +203,19 @@ class _DiscoverViewState extends State<DiscoverView>
             Expanded(
               child: Stack(
                 fit: StackFit.expand,
+                clipBehavior: Clip.none,
                 children: <Widget>[
+                  if (third != null)
+                    _stackedCard(
+                      profile: third,
+                      progress: progress,
+                      isThird: true,
+                    ),
                   if (next != null)
-                    IgnorePointer(
-                      child: Opacity(
-                        opacity: 0.85 + 0.15 * progress,
-                        child: Transform.translate(
-                          offset: Offset(0, 10 * (1 - progress)),
-                          child: Transform.scale(
-                            scale: 0.94 + 0.06 * progress,
-                            child: ProfileCard(profile: next),
-                          ),
-                        ),
-                      ),
+                    _stackedCard(
+                      profile: next,
+                      progress: progress,
+                      isThird: false,
                     ),
                   if (top != null)
                     GestureDetector(
@@ -259,6 +262,39 @@ class _DiscoverViewState extends State<DiscoverView>
         ),
       );
     });
+  }
+
+  Widget _stackedCard({
+    required ProfileModel profile,
+    required double progress,
+    required bool isThird,
+  }) {
+    final double scale = isThird
+        ? 0.88 + 0.06 * progress
+        : 0.94 + 0.06 * progress;
+    final double dx = isThird ? 14 - 24 * progress : -10 + 10 * progress;
+    final double dy = isThird ? 20 - 10 * progress : 10 - 10 * progress;
+    final double rotation =
+        (isThird ? 4.5 - 8 * progress : -3.5 + 3.5 * progress) * math.pi / 180;
+    final double opacity = isThird
+        ? 0.72 + 0.18 * progress
+        : 0.9 + 0.1 * progress;
+
+    return IgnorePointer(
+      child: Opacity(
+        opacity: opacity,
+        child: Transform.translate(
+          offset: Offset(dx, dy),
+          child: Transform.rotate(
+            angle: rotation,
+            child: Transform.scale(
+              scale: scale,
+              child: ProfileCard(profile: profile, dim: isThird ? 0.15 : 0.05),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _loading(double side) {

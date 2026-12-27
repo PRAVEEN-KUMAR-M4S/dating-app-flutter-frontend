@@ -12,11 +12,13 @@ class ProfileCard extends StatelessWidget {
     required this.profile,
     this.acceptProgress = 0,
     this.declineProgress = 0,
+    this.dim = 0,
   });
 
   final ProfileModel profile;
   final double acceptProgress;
   final double declineProgress;
+  final double dim;
 
   @override
   Widget build(BuildContext context) {
@@ -156,6 +158,14 @@ class ProfileCard extends StatelessWidget {
                 ],
               ),
             ),
+            if (dim > 0)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: ColoredBox(
+                    color: AppColors.plum.withValues(alpha: dim),
+                  ),
+                ),
+              ),
           ],
         ),
       ),
@@ -164,11 +174,7 @@ class ProfileCard extends StatelessWidget {
 }
 
 class _Stamp extends StatelessWidget {
-  const _Stamp({
-    required this.label,
-    required this.color,
-    required this.angle,
-  });
+  const _Stamp({required this.label, required this.color, required this.angle});
 
   final String label;
   final Color color;

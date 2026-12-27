@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../../core/cloudinary/cloudinary_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/profile_photo.dart';
 import '../../model/match_model.dart';
@@ -36,10 +37,10 @@ class _MatchTileState extends State<MatchTile>
       curve: Curves.easeOutCubic,
     );
     _fade = curved;
-    _slide =
-        Tween<Offset>(begin: const Offset(0, 0.18), end: Offset.zero).animate(
-          curved,
-        );
+    _slide = Tween<Offset>(
+      begin: const Offset(0, 0.18),
+      end: Offset.zero,
+    ).animate(curved);
     final int delayMs = widget.index.clamp(0, 6) * 70;
     _delayTimer = Timer(Duration(milliseconds: delayMs), () {
       if (mounted) _controller.forward();
@@ -86,6 +87,7 @@ class _MatchTileState extends State<MatchTile>
                     imageUrl: match.avatarUrl,
                     name: match.firstName,
                     textScale: 0.7,
+                    deliveryWidth: CloudinaryService.thumbnailWidth,
                   ),
                 ),
               ),

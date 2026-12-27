@@ -11,19 +11,29 @@ import '../../features/matches/repository/match_repository.dart';
 import '../../features/profile/repository/firebase_profile_repository.dart';
 import '../../features/profile/repository/profile_repository.dart';
 import '../api/api_client.dart';
+import '../cloudinary/cloudinary_service.dart';
 import '../config/app_config.dart';
 
 /// App-wide dependencies wired to Firebase Auth, Firestore and the Express API.
 class InitialBinding extends Bindings {
   @override
   void dependencies() {
+    Future<String?> idTokenProvider() async {
+      final User? user = FirebaseAuth.instance.currentUser;
+      if (user == null) return null;
+      return user.getIdToken();
+    }
+
     final ApiClient apiClient = ApiClient(
       baseUrl: AppConfig.apiBaseUrl,
-      idTokenProvider: () async {
-        final User? user = FirebaseAuth.instance.currentUser;
-        if (user == null) return null;
-        return user.getIdToken();
-      },
+      idTokenProvider: idTokenProvider,
+    );
+    Get.put<CloudinaryService>(
+      CloudinaryService(
+        apiBaseUrl: AppConfig.apiBaseUrl,
+        idTokenProvider: idTokenProvider,
+      ),
+      permanent: true,
     );
 
     Get.put<AuthRepository>(

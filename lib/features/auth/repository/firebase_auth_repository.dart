@@ -135,12 +135,7 @@ class FirebaseAuthRepository implements AuthRepository {
       final Map<String, dynamic>? data = snapshot.data();
       final Object? rawDob = data?['dob'];
       final DateTime? dob = rawDob is String ? IsoDate.parse(rawDob) : null;
-      return PrivateUserModel(
-        id: user.uid,
-        email: user.email ?? '',
-        dateOfBirth: dob,
-        createdAt: user.metadata.creationTime ?? DateTime.now(),
-      );
+      return PrivateUserModel(id: user.uid, dateOfBirth: dob);
     } on FirebaseException catch (e) {
       if (e.code == 'unavailable' || e.code == 'deadline-exceeded') {
         throw const AppException(ErrorMessages.network);
@@ -162,19 +157,12 @@ class FirebaseAuthRepository implements AuthRepository {
         (rawDob is String ? IsoDate.parse(rawDob) : null) ?? fallbackDob;
     return PrivateUserModel(
       id: resultUid != null && resultUid.isNotEmpty ? resultUid : user.uid,
-      email: user.email ?? '',
       dateOfBirth: dob,
-      createdAt: user.metadata.creationTime ?? DateTime.now(),
     );
   }
 
   PrivateUserModel _userWithoutDob(User user) {
-    return PrivateUserModel(
-      id: user.uid,
-      email: user.email ?? '',
-      dateOfBirth: null,
-      createdAt: user.metadata.creationTime ?? DateTime.now(),
-    );
+    return PrivateUserModel(id: user.uid);
   }
 
   Future<void> _safeSignOut() async {

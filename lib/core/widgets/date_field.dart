@@ -40,10 +40,7 @@ class DateField extends StatelessWidget {
             const Spacer(),
             if (badgeText != null)
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 3,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
                   color: AppColors.coralSoft,
                   borderRadius: BorderRadius.circular(999),

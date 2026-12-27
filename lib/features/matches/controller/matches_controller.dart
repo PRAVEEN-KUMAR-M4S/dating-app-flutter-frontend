@@ -53,10 +53,9 @@ class MatchesController extends GetxController {
       status.value = ScreenStatus.error;
       return;
     }
-    _subscription = _repository.watchMatches(userId).listen(
-      _onData,
-      onError: _onError,
-    );
+    _subscription = _repository
+        .watchMatches(userId)
+        .listen(_onData, onError: _onError);
   }
 
   /// Retry re-subscribes to the stream.
@@ -66,9 +65,7 @@ class MatchesController extends GetxController {
 
   void _onData(List<MatchModel> list) {
     if (isClosed) return;
-    final Set<String> ids = list
-        .map((MatchModel match) => match.id)
-        .toSet();
+    final Set<String> ids = list.map((MatchModel match) => match.id).toSet();
     final Set<String>? previous = _previousIds;
     if (previous != null) {
       for (final MatchModel match in list) {

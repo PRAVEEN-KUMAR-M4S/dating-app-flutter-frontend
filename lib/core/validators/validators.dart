@@ -10,7 +10,7 @@ class Validators {
     final String value = (raw ?? '').trim();
     if (value.isEmpty) return 'Enter your email address.';
     if (!_emailRegex.hasMatch(value)) {
-      return 'Enter a valid email address like you@example.com.';
+      return 'Enter a valid email address.';
     }
     return null;
   }

@@ -27,12 +27,11 @@ class FirebaseDiscoverRepository implements DiscoverRepository {
           .collection(kProfilesCollection)
           .where('profileComplete', isEqualTo: true)
           .get();
-      final QuerySnapshot<Map<String, dynamic>> decisionsSnap =
-          await _firestore
-              .collection(kSwipesCollection)
-              .doc(userId)
-              .collection(kDecisionsCollection)
-              .get();
+      final QuerySnapshot<Map<String, dynamic>> decisionsSnap = await _firestore
+          .collection(kSwipesCollection)
+          .doc(userId)
+          .collection(kDecisionsCollection)
+          .get();
       final Set<String> decided = decisionsSnap.docs
           .map((QueryDocumentSnapshot<Map<String, dynamic>> doc) => doc.id)
           .toSet();

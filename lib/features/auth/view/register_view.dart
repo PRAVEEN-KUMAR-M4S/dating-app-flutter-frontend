@@ -76,7 +76,7 @@ class _RegisterViewState extends State<RegisterView> {
                   () => AppTextField(
                     controller: _auth.emailController,
                     label: 'Email',
-                    hint: 'you@example.com',
+                    hint: 'Enter your email',
                     keyboardType: TextInputType.emailAddress,
                     textInputAction: TextInputAction.next,
                     errorText: _auth.fieldErrors['email'],

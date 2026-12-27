@@ -172,10 +172,7 @@ class AuthController extends GetxController {
     fieldErrors.addAll(errors);
   }
 
-  void _routeAfterSignIn(
-    PrivateUserModel user, {
-    required bool afterSignup,
-  }) {
+  void _routeAfterSignIn(PrivateUserModel user, {required bool afterSignup}) {
     if (user.needsDateOfBirth) {
       Get.offAllNamed(Routes.completeSignup);
       return;

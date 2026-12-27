@@ -27,6 +27,7 @@ ProfileModel profileFromFirestore(
     dateOfBirth: dob,
     interests: interests,
     avatarUrl: _string(data['photoUrl']),
+    avatarPublicId: _string(data['photoPublicId']),
   );
 }
 

@@ -104,11 +104,6 @@ class DiscoverController extends GetxController {
     matchedProfile.value = null;
   }
 
-  /// Loads the remaining profiles again.
-  Future<void> reload() async {
-    await loadCandidates();
-  }
-
   void _emit(String text) {
     message.value = UiMessage(_messageSeq++, text);
   }

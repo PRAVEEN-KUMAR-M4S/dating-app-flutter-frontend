@@ -53,9 +53,7 @@ class HomeView extends StatelessWidget {
             bottomNavigationBar: DecoratedBox(
               decoration: const BoxDecoration(
                 color: Colors.white,
-                border: Border(
-                  top: BorderSide(color: AppColors.borderWarm),
-                ),
+                border: Border(top: BorderSide(color: AppColors.borderWarm)),
               ),
               child: NavigationBar(
                 selectedIndex: home.tabIndex.value,

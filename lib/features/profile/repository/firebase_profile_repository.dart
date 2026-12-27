@@ -49,10 +49,10 @@ class FirebaseProfileRepository implements ProfileRepository {
     final String firstName = NameUtils.firstName(fullName);
     try {
       final WriteBatch batch = _firestore.batch();
-      batch.update(_firestore.collection(kUsersCollection).doc(profile.id), <
-        String,
-        dynamic
-      >{'fullName': fullName});
+      batch.update(
+        _firestore.collection(kUsersCollection).doc(profile.id),
+        <String, dynamic>{'fullName': fullName},
+      );
       batch.update(
         _firestore.collection(kProfilesCollection).doc(profile.id),
         <String, dynamic>{
@@ -62,6 +62,7 @@ class FirebaseProfileRepository implements ProfileRepository {
           'bio': profile.bio.trim(),
           'interests': profile.interests,
           'photoUrl': profile.avatarUrl,
+          'photoPublicId': profile.avatarPublicId,
           'profileComplete': true,
         },
       );
