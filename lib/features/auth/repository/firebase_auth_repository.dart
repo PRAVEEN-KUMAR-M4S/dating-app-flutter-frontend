@@ -2,12 +2,33 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../../../core/api/api_client.dart';
+import '../../../core/api/api_routes.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../core/errors/error_messages.dart';
 import '../../../core/utils/iso_date.dart';
 import '../model/private_user_model.dart';
-import 'auth_repository.dart';
+
+/// Auth contract backed by Firebase Auth and the Express API.
+abstract class AuthRepository {
+  /// The signed-in user, or null when there is no saved session.
+  Future<PrivateUserModel?> restoreSession();
+
+  Future<PrivateUserModel> login({
+    required String email,
+    required String password,
+  });
+
+  /// Creates the account and saves the date of birth (18+ check on server).
+  /// A retry after a failed save reuses the signed-in account.
+  Future<PrivateUserModel> register({
+    required String email,
+    required String password,
+    required DateTime dateOfBirth,
+  });
+
+  Future<void> logout();
+}
 
 /// Auth with Firebase Auth plus the Express signup endpoint.
 ///
@@ -59,25 +80,35 @@ class FirebaseAuthRepository implements AuthRepository {
     required String password,
     required DateTime dateOfBirth,
   }) async {
-    final UserCredential credential;
-    try {
-      credential = await _auth.createUserWithEmailAndPassword(
-        email: email.trim(),
-        password: password,
-      );
-    } on FirebaseAuthException catch (e) {
-      throw AppException(_mapAuthError(e));
-    }
-    final User? user = credential.user;
-    if (user == null) {
-      throw const AppException(ErrorMessages.unexpected);
+    final String cleanEmail = email.trim();
+    User? user = _auth.currentUser;
+    // A retry after a failed save. The Auth account already exists and is
+    // signed in, so do not create it again.
+    final bool reuseAccount =
+        user != null &&
+        (user.email ?? '').toLowerCase() == cleanEmail.toLowerCase();
+    if (!reuseAccount) {
+      try {
+        final UserCredential credential = await _auth
+            .createUserWithEmailAndPassword(
+              email: cleanEmail,
+              password: password,
+            );
+        user = credential.user;
+      } on FirebaseAuthException catch (e) {
+        throw AppException(_mapAuthError(e));
+      }
+      if (user == null) {
+        throw const AppException(ErrorMessages.unexpected);
+      }
     }
 
     try {
-      final Map<String, dynamic> result = await _api.postJson(
-        '/signup/complete',
-        <String, dynamic>{'dob': IsoDate.format(dateOfBirth)},
-      );
+      final Map<String, dynamic> result = await _api
+          .post<Map<String, dynamic>>(
+            ApiRoutes.signupComplete,
+            <String, dynamic>{'dob': IsoDate.format(dateOfBirth)},
+          );
       return _userFromSignup(user, result, dateOfBirth);
     } on ApiException catch (e) {
       if (e.code == 'failed_precondition' ||
@@ -88,34 +119,15 @@ class FirebaseAuthRepository implements AuthRepository {
         await _safeSignOut();
         throw AppException(e.message);
       }
-      // The Auth account exists, but the date of birth is not saved yet.
-      // The Complete signup screen asks for the date again.
-      return _userWithoutDob(user);
-    } on AppException {
-      return _userWithoutDob(user);
-    }
-  }
-
-  @override
-  Future<PrivateUserModel> saveDateOfBirth({
-    required String userId,
-    required DateTime dateOfBirth,
-  }) async {
-    final User? user = _auth.currentUser;
-    if (user == null) {
-      throw const AppException(ErrorMessages.sessionExpired);
-    }
-    try {
-      final Map<String, dynamic> result = await _api.postJson(
-        '/signup/complete',
-        <String, dynamic>{'dob': IsoDate.format(dateOfBirth)},
-      );
-      return _userFromSignup(user, result, dateOfBirth);
-    } on ApiException catch (e) {
-      if (e.code == 'failed_precondition') {
-        // Under 18: the server deleted the Auth account.
-        await _safeSignOut();
-      }
+      // The request may have timed out after the server saved the date.
+      final PrivateUserModel? saved = await _savedDobOrNull(user);
+      if (saved != null) return saved;
+      // Stay on the Register screen and show the error. A retry reuses the
+      // signed-in account above.
+      throw AppException(e.message);
+    } on AppException catch (e) {
+      final PrivateUserModel? saved = await _savedDobOrNull(user);
+      if (saved != null) return saved;
       throw AppException(e.message);
     }
   }
@@ -161,8 +173,17 @@ class FirebaseAuthRepository implements AuthRepository {
     );
   }
 
-  PrivateUserModel _userWithoutDob(User user) {
-    return PrivateUserModel(id: user.uid);
+  /// The Auth account exists but the signup call failed. Returns the user
+  /// when the server saved the date of birth anyway (for example after a
+  /// timeout).
+  Future<PrivateUserModel?> _savedDobOrNull(User user) async {
+    try {
+      final PrivateUserModel saved = await _loadUser(user);
+      if (!saved.needsDateOfBirth) return saved;
+    } catch (_) {
+      // Firestore is not reachable either.
+    }
+    return null;
   }
 
   Future<void> _safeSignOut() async {

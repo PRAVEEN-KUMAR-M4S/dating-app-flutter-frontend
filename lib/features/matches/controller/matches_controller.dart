@@ -5,16 +5,16 @@ import 'package:get/get.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../core/errors/error_messages.dart';
 import '../../../core/state/screen_status.dart';
-import '../../auth/controller/session_controller.dart';
+import '../../auth/controller/auth_controller.dart';
 import '../model/match_model.dart';
-import '../repository/match_repository.dart';
+import '../repository/firebase_match_repository.dart';
 
 /// Controller for the Matches screen. Listens to a stream of matches.
 class MatchesController extends GetxController {
   MatchesController(this._repository, this._session);
 
   final MatchRepository _repository;
-  final SessionController _session;
+  final AuthController _session;
 
   final Rx<ScreenStatus> status = ScreenStatus.loading.obs;
   final RxList<MatchModel> matches = <MatchModel>[].obs;

@@ -6,6 +6,7 @@ import '../../../core/state/screen_status.dart';
 import '../../../core/state/ui_message.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/layout.dart';
+import '../../../core/validators/validators.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_dropdown.dart';
 import '../../../core/widgets/app_text_field.dart';
@@ -26,6 +27,7 @@ class ProfileView extends StatefulWidget {
 class _ProfileViewState extends State<ProfileView> {
   late final ProfileController _profile;
   late final Worker _messageWorker;
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
 
   @override
   void initState() {
@@ -38,6 +40,12 @@ class _ProfileViewState extends State<ProfileView> {
   void dispose() {
     _messageWorker.dispose();
     super.dispose();
+  }
+
+  void _saveProfile() {
+    final bool valid = _formKey.currentState?.validate() ?? false;
+    if (!valid) return;
+    _profile.saveProfile();
   }
 
   void _showMessage(UiMessage? message) {
@@ -446,7 +454,11 @@ class _ProfileViewState extends State<ProfileView> {
         const SizedBox(height: 8),
         _avatarSection(),
         const SizedBox(height: 20),
-        _formCard(),
+        Form(
+          key: _formKey,
+          autovalidateMode: AutovalidateMode.onUserInteraction,
+          child: _formCard(),
+        ),
       ],
     );
   }
@@ -556,15 +568,13 @@ class _ProfileViewState extends State<ProfileView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Obx(
-            () => AppTextField(
-              controller: _profile.fullNameController,
-              label: 'Full name',
-              hint: 'Your name',
-              textInputAction: TextInputAction.next,
-              errorText: _profile.fieldErrors['fullName'],
-              autofillHints: const <String>[AutofillHints.name],
-            ),
+          AppTextField(
+            controller: _profile.fullNameController,
+            label: 'Full name',
+            hint: 'Your name',
+            textInputAction: TextInputAction.next,
+            autofillHints: const <String>[AutofillHints.name],
+            validator: Validators.fullName,
           ),
           const SizedBox(height: 16),
           Row(
@@ -586,25 +596,21 @@ class _ProfileViewState extends State<ProfileView> {
             ],
           ),
           const SizedBox(height: 16),
-          Obx(
-            () => AppTextField(
-              controller: _profile.cityController,
-              label: 'City',
-              hint: 'Where do you live?',
-              textInputAction: TextInputAction.next,
-              errorText: _profile.fieldErrors['city'],
-              autofillHints: const <String>[AutofillHints.addressCity],
-            ),
+          AppTextField(
+            controller: _profile.cityController,
+            label: 'City',
+            hint: 'Where do you live?',
+            textInputAction: TextInputAction.next,
+            autofillHints: const <String>[AutofillHints.addressCity],
+            validator: Validators.city,
           ),
           const SizedBox(height: 16),
-          Obx(
-            () => AppTextField(
-              controller: _profile.bioController,
-              label: 'Short bio',
-              hint: 'Tell people a little about you',
-              maxLines: 3,
-              errorText: _profile.fieldErrors['bio'],
-            ),
+          AppTextField(
+            controller: _profile.bioController,
+            label: 'Short bio',
+            hint: 'Tell people a little about you',
+            maxLines: 3,
+            validator: Validators.bio,
           ),
           const SizedBox(height: 16),
           const Text(
@@ -649,7 +655,7 @@ class _ProfileViewState extends State<ProfileView> {
             () => AppButton(
               label: 'Save changes',
               loading: _profile.submitting.value,
-              onPressed: _profile.saveProfile,
+              onPressed: _saveProfile,
             ),
           ),
         ],

@@ -1,8 +1,8 @@
 import 'package:get/get.dart';
 
-import '../../auth/controller/session_controller.dart';
+import '../../auth/controller/auth_controller.dart';
 import '../controller/matches_controller.dart';
-import '../repository/match_repository.dart';
+import '../repository/firebase_match_repository.dart';
 
 /// Matches controller binding. Registered by HomeBinding.
 class MatchesBinding extends Bindings {
@@ -11,7 +11,7 @@ class MatchesBinding extends Bindings {
     Get.lazyPut<MatchesController>(
       () => MatchesController(
         Get.find<MatchRepository>(),
-        Get.find<SessionController>(),
+        Get.find<AuthController>(),
       ),
     );
   }

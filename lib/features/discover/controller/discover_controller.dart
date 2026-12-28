@@ -5,16 +5,16 @@ import '../../../core/errors/app_exception.dart';
 import '../../../core/errors/error_messages.dart';
 import '../../../core/state/screen_status.dart';
 import '../../../core/state/ui_message.dart';
-import '../../auth/controller/session_controller.dart';
+import '../../auth/controller/auth_controller.dart';
 import '../../profile/model/profile_model.dart';
-import '../repository/discover_repository.dart';
+import '../repository/firebase_discover_repository.dart';
 
 /// Controller for the Discover deck.
 class DiscoverController extends GetxController {
   DiscoverController(this._repository, this._session);
 
   final DiscoverRepository _repository;
-  final SessionController _session;
+  final AuthController _session;
 
   final Rx<ScreenStatus> status = ScreenStatus.loading.obs;
   final RxList<ProfileModel> deck = <ProfileModel>[].obs;
@@ -79,8 +79,6 @@ class DiscoverController extends GetxController {
       if (isClosed) return;
       if (isMatch) {
         matchedProfile.value = top;
-      } else if (decision == Decision.accept) {
-        _emit('You liked ${top.firstName}');
       }
     } on AppException catch (e) {
       if (isClosed) return;

@@ -9,10 +9,10 @@ import '../../../core/errors/error_messages.dart';
 import '../../../core/state/screen_status.dart';
 import '../../../core/state/ui_message.dart';
 import '../../../core/validators/validators.dart';
-import '../../auth/controller/session_controller.dart';
+import '../../auth/controller/auth_controller.dart';
 import '../../auth/model/private_user_model.dart';
 import '../model/profile_model.dart';
-import '../repository/profile_repository.dart';
+import '../repository/firebase_profile_repository.dart';
 
 /// Controller for the Profile screen.
 class ProfileController extends GetxController {
@@ -24,7 +24,7 @@ class ProfileController extends GetxController {
   }) : _pickImagePath = pickImagePath ?? _pickFromGallery;
 
   final ProfileRepository _repository;
-  final SessionController _session;
+  final AuthController _session;
   final CloudinaryService _cloudinary;
   final Future<String?> Function() _pickImagePath;
 
@@ -134,7 +134,7 @@ class ProfileController extends GetxController {
 
   void selectGender(String value) {
     selectedGender.value = value;
-    fieldErrors.remove('gender');
+    _setFieldError('gender', Validators.gender(value));
   }
 
   void toggleInterest(String interest) {
@@ -143,7 +143,10 @@ class ProfileController extends GetxController {
     } else {
       selectedInterests.add(interest);
     }
-    fieldErrors.remove('interests');
+    _setFieldError(
+      'interests',
+      Validators.interests(selectedInterests.toList()),
+    );
   }
 
   /// Pick a photo from the phone. It shows as a preview.
@@ -246,5 +249,13 @@ class ProfileController extends GetxController {
 
   void _emit(String text) {
     message.value = UiMessage(_messageSeq++, text);
+  }
+
+  void _setFieldError(String key, String? message) {
+    if (message == null) {
+      fieldErrors.remove(key);
+    } else {
+      fieldErrors[key] = message;
+    }
   }
 }

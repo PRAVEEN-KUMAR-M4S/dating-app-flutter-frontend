@@ -4,7 +4,7 @@ import 'package:get/get.dart';
 import '../../../core/state/screen_status.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_button.dart';
-import '../controller/session_controller.dart';
+import '../controller/auth_controller.dart';
 
 /// Launch screen. Restores the saved session and opens the right screen.
 class SplashView extends StatefulWidget {
@@ -15,14 +15,14 @@ class SplashView extends StatefulWidget {
 }
 
 class _SplashViewState extends State<SplashView> {
-  late final SessionController _session;
+  late final AuthController _auth;
 
   @override
   void initState() {
     super.initState();
-    _session = Get.find<SessionController>();
+    _auth = Get.find<AuthController>();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _session.restore();
+      if (mounted) _auth.restore();
     });
   }
 
@@ -70,12 +70,12 @@ class _SplashViewState extends State<SplashView> {
                 ),
                 const SizedBox(height: 36),
                 Obx(() {
-                  if (_session.status.value == ScreenStatus.error) {
+                  if (_auth.status.value == ScreenStatus.error) {
                     return Column(
                       mainAxisSize: MainAxisSize.min,
                       children: <Widget>[
                         Text(
-                          _session.errorMessage.value,
+                          _auth.errorMessage.value,
                           textAlign: TextAlign.center,
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
@@ -84,7 +84,7 @@ class _SplashViewState extends State<SplashView> {
                           width: 180,
                           child: AppButton(
                             label: 'Retry',
-                            onPressed: _session.restore,
+                            onPressed: _auth.restore,
                           ),
                         ),
                       ],

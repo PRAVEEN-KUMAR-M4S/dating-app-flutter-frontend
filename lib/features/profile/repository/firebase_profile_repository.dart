@@ -7,7 +7,14 @@ import '../../../core/firebase/firestore_mappers.dart';
 import '../../../core/utils/iso_date.dart';
 import '../../../core/utils/name_utils.dart';
 import '../model/profile_model.dart';
-import 'profile_repository.dart';
+
+/// Profile contract backed by Cloud Firestore.
+abstract class ProfileRepository {
+  /// Returns null when the user has not created a profile yet.
+  Future<ProfileModel?> fetchProfile(String userId);
+
+  Future<void> saveProfile(ProfileModel profile);
+}
 
 /// Profile storage in Cloud Firestore, guarded by the security rules.
 ///

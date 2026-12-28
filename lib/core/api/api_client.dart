@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart' show MediaType;
 
 import '../errors/app_exception.dart';
 import '../errors/error_messages.dart';
@@ -16,7 +18,7 @@ class ApiException extends AppException {
 /// Returns a fresh Firebase ID token for the signed-in user, or null.
 typedef IdTokenProvider = Future<String?> Function();
 
-/// Small HTTP client for the Kindred Express API.
+/// Common HTTP client for the Kindred Express API.
 /// Adds the Firebase ID token and turns errors into [AppException].
 class ApiClient {
   ApiClient({
@@ -29,17 +31,24 @@ class ApiClient {
        _idTokenProvider = idTokenProvider,
        _client = httpClient ?? http.Client();
 
-  static const Duration _timeout = Duration(seconds: 15);
+  // The free Render backend can take about 15-30 seconds to wake up.
+  static const Duration _timeout = Duration(seconds: 60);
 
   final String _baseUrl;
   final IdTokenProvider _idTokenProvider;
   final http.Client _client;
 
-  /// POST a JSON body and return the decoded JSON object.
-  Future<Map<String, dynamic>> postJson(
-    String path,
-    Map<String, dynamic> body,
-  ) async {
+  /// GET [path] and return the decoded JSON as [T].
+  Future<T> get<T>(String path) async {
+    final Map<String, String> headers = await _headers();
+    final http.Response response = await _send(
+      () => _client.get(Uri.parse('$_baseUrl$path'), headers: headers),
+    );
+    return _result<T>(response);
+  }
+
+  /// POST a JSON [body] to [path] and return the decoded JSON as [T].
+  Future<T> post<T>(String path, Map<String, dynamic> body) async {
     final Map<String, String> headers = await _headers();
     final http.Response response = await _send(
       () => _client.post(
@@ -48,33 +57,48 @@ class ApiClient {
         body: jsonEncode(body),
       ),
     );
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      _throwFor(response);
-    }
-    final Object? decoded = _decode(response.body);
-    if (decoded is! Map) {
-      throw const AppException(ErrorMessages.unexpected);
-    }
-    return Map<String, dynamic>.from(decoded);
+    return _result<T>(response);
   }
 
-  /// GET a JSON array.
-  Future<List<dynamic>> getList(String path) async {
-    final Map<String, String> headers = await _headers();
-    final http.Response response = await _send(
-      () => _client.get(Uri.parse('$_baseUrl$path'), headers: headers),
+  /// POST one JPEG file to [path] and return the decoded JSON as [T].
+  Future<T> postImage<T>(
+    String path, {
+    required Uint8List bytes,
+    String filename = 'photo.jpg',
+  }) async {
+    final Map<String, String> headers = await _headers(json: false);
+    final http.MultipartRequest request = http.MultipartRequest(
+      'POST',
+      Uri.parse('$_baseUrl$path'),
     );
+    request.headers.addAll(headers);
+    request.files.add(
+      http.MultipartFile.fromBytes(
+        'file',
+        bytes,
+        filename: filename,
+        contentType: MediaType('image', 'jpeg'),
+      ),
+    );
+    final http.Response response = await _send(() async {
+      final http.StreamedResponse streamed = await _client.send(request);
+      return http.Response.fromStream(streamed);
+    });
+    return _result<T>(response);
+  }
+
+  T _result<T>(http.Response response) {
     if (response.statusCode < 200 || response.statusCode >= 300) {
       _throwFor(response);
     }
     final Object? decoded = _decode(response.body);
-    if (decoded is! List) {
+    if (decoded is! T) {
       throw const AppException(ErrorMessages.unexpected);
     }
     return decoded;
   }
 
-  Future<Map<String, String>> _headers() async {
+  Future<Map<String, String>> _headers({bool json = true}) async {
     String? token;
     try {
       token = await _idTokenProvider();
@@ -86,7 +110,7 @@ class ApiClient {
     }
     return <String, String>{
       'Authorization': 'Bearer $token',
-      'Content-Type': 'application/json',
+      if (json) 'Content-Type': 'application/json',
       'Accept': 'application/json',
     };
   }

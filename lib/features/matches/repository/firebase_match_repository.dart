@@ -4,10 +4,15 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../core/age/age_calculator.dart';
 import '../../../core/api/api_client.dart';
+import '../../../core/api/api_routes.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../profile/model/profile_model.dart';
 import '../model/match_model.dart';
-import '../repository/match_repository.dart';
+
+/// Matches contract. Matches arrive as a stream and update on new decisions.
+abstract class MatchRepository {
+  Stream<List<MatchModel>> watchMatches(String userId);
+}
 
 /// Matches come from GET /matches. A Firestore listener on the matches
 /// collection tells the app when a new match appears, then the list reloads.
@@ -36,7 +41,9 @@ class FirebaseMatchRepository implements MatchRepository {
       }
       refreshing = true;
       try {
-        final List<dynamic> rows = await _api.getList('/matches');
+        final List<dynamic> rows = await _api.get<List<dynamic>>(
+          ApiRoutes.matches,
+        );
         if (!controller.isClosed) controller.add(_parse(rows));
       } catch (error, stackTrace) {
         if (!controller.isClosed) controller.addError(error, stackTrace);

@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../../core/validators/validators.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_text_field.dart';
 import '../../../core/widgets/date_field.dart';
+import '../../../routes/app_routes.dart';
 import '../controller/auth_controller.dart';
 import 'widgets/auth_shell.dart';
 
@@ -17,6 +19,7 @@ class RegisterView extends StatefulWidget {
 
 class _RegisterViewState extends State<RegisterView> {
   late final AuthController _auth;
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
 
   @override
   void initState() {
@@ -25,7 +28,7 @@ class _RegisterViewState extends State<RegisterView> {
     // Reset after the first frame so the previous screen is not rebuilt
     // during this route's build.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _auth.startRegister();
+      if (mounted) _auth.resetForm();
     });
   }
 
@@ -43,6 +46,13 @@ class _RegisterViewState extends State<RegisterView> {
     if (picked != null) _auth.setDateOfBirth(picked);
   }
 
+  void _submit() {
+    if (_auth.submitting.value) return;
+    final bool valid = _formKey.currentState?.validate() ?? false;
+    if (!valid) return;
+    _auth.submitRegister();
+  }
+
   @override
   Widget build(BuildContext context) {
     return AuthScaffold(
@@ -52,7 +62,7 @@ class _RegisterViewState extends State<RegisterView> {
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
-              onPressed: () => Get.back<void>(),
+              onPressed: () => Get.offNamed(Routes.login),
               icon: const Icon(Icons.arrow_back_rounded, size: 18),
               label: const Text('Back to login'),
             ),
@@ -69,52 +79,52 @@ class _RegisterViewState extends State<RegisterView> {
           ),
           const SizedBox(height: 20),
           AuthCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Obx(
-                  () => AppTextField(
+            child: Form(
+              key: _formKey,
+              autovalidateMode: AutovalidateMode.onUserInteraction,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  AppTextField(
                     controller: _auth.emailController,
                     label: 'Email',
                     hint: 'Enter your email',
                     keyboardType: TextInputType.emailAddress,
                     textInputAction: TextInputAction.next,
-                    errorText: _auth.fieldErrors['email'],
                     autofillHints: const <String>[AutofillHints.email],
+                    validator: Validators.email,
                   ),
-                ),
-                const SizedBox(height: 16),
-                Obx(
-                  () => AppTextField(
+                  const SizedBox(height: 16),
+                  AppTextField(
                     controller: _auth.passwordController,
                     label: 'Password',
                     hint: 'At least 8 characters',
                     obscure: true,
                     textInputAction: TextInputAction.next,
-                    errorText: _auth.fieldErrors['password'],
                     autofillHints: const <String>[AutofillHints.newPassword],
+                    validator: Validators.registerPassword,
                   ),
-                ),
-                const SizedBox(height: 16),
-                Obx(
-                  () => DateField(
-                    label: 'Date of birth',
-                    badgeText: '18+ only',
-                    value: _auth.dobController.text,
-                    errorText: _auth.fieldErrors['dateOfBirth'],
-                    onTap: _pickDateOfBirth,
+                  const SizedBox(height: 16),
+                  Obx(
+                    () => DateField(
+                      label: 'Date of birth',
+                      badgeText: '18+ only',
+                      value: _auth.dobController.text,
+                      errorText: _auth.fieldErrors['dateOfBirth'],
+                      onTap: _pickDateOfBirth,
+                    ),
                   ),
-                ),
-                Obx(() => FormErrorText(message: _auth.formError.value)),
-                const SizedBox(height: 20),
-                Obx(
-                  () => AppButton(
-                    label: 'Register',
-                    loading: _auth.submitting.value,
-                    onPressed: _auth.submitRegister,
+                  Obx(() => FormErrorText(message: _auth.formError.value)),
+                  const SizedBox(height: 20),
+                  Obx(
+                    () => AppButton(
+                      label: 'Register',
+                      loading: _auth.submitting.value,
+                      onPressed: _submit,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ],

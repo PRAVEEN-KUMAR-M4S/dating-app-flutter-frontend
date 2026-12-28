@@ -1,12 +1,25 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../core/api/api_client.dart';
+import '../../../core/api/api_routes.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../core/errors/error_messages.dart';
 import '../../../core/firebase/firestore_mappers.dart';
 import '../../profile/model/profile_model.dart';
-import '../repository/discover_repository.dart';
+
+/// Discover contract backed by Cloud Firestore and the Express API.
+abstract class DiscoverRepository {
+  /// Profiles I have not decided on yet.
+  Future<List<ProfileModel>> fetchCandidates(String userId);
+
+  /// Saves my choice. Returns true when the other person also accepted me.
+  Future<bool> decide({
+    required String userId,
+    required String profileId,
+    required Decision decision,
+  });
+}
 
 /// Discover: reads complete profiles from Firestore and sends swipes to the
 /// Express API, which writes the decision and creates the match.
@@ -27,6 +40,7 @@ class FirebaseDiscoverRepository implements DiscoverRepository {
           .collection(kProfilesCollection)
           .where('profileComplete', isEqualTo: true)
           .get();
+
       final QuerySnapshot<Map<String, dynamic>> decisionsSnap = await _firestore
           .collection(kSwipesCollection)
           .doc(userId)
@@ -36,6 +50,7 @@ class FirebaseDiscoverRepository implements DiscoverRepository {
           .map((QueryDocumentSnapshot<Map<String, dynamic>> doc) => doc.id)
           .toSet();
       final List<ProfileModel> candidates = <ProfileModel>[];
+
       for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
           in profilesSnap.docs) {
         if (doc.id == userId || decided.contains(doc.id)) continue;
@@ -59,8 +74,8 @@ class FirebaseDiscoverRepository implements DiscoverRepository {
     required String profileId,
     required Decision decision,
   }) async {
-    final Map<String, dynamic> result = await _api.postJson(
-      '/swipes',
+    final Map<String, dynamic> result = await _api.post<Map<String, dynamic>>(
+      ApiRoutes.swipes,
       <String, dynamic>{'targetId': profileId, 'decision': decision.name},
     );
     return decision == Decision.accept && result['matched'] == true;

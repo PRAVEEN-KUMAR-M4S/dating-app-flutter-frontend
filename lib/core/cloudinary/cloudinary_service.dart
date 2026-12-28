@@ -1,12 +1,9 @@
-import 'dart:async';
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_image_compress/flutter_image_compress.dart';
-import 'package:http/http.dart' as http;
-import 'package:http_parser/http_parser.dart' show MediaType;
 
-import '../api/api_client.dart' show IdTokenProvider;
+import '../api/api_client.dart';
+import '../api/api_routes.dart';
 import '../errors/app_exception.dart';
 import '../errors/error_messages.dart';
 
@@ -18,20 +15,12 @@ class CloudinaryImage {
   final String publicId;
 }
 
-/// Cloudinary upload and delivery helpers.
+/// Photo upload and delivery helpers.
 ///
 /// The image is compressed on the phone, uploaded to the Node.js API, and the
 /// API sends it to Cloudinary. The API secret stays on the server.
 class CloudinaryService {
-  CloudinaryService({
-    required String apiBaseUrl,
-    required IdTokenProvider idTokenProvider,
-    http.Client? httpClient,
-  }) : _baseUrl = apiBaseUrl.endsWith('/')
-           ? apiBaseUrl.substring(0, apiBaseUrl.length - 1)
-           : apiBaseUrl,
-       _idTokenProvider = idTokenProvider,
-       _client = httpClient ?? http.Client();
+  CloudinaryService({required ApiClient apiClient}) : _api = apiClient;
 
   /// Compression limits for uploads.
   static const int maxWidth = 1280;
@@ -42,69 +31,27 @@ class CloudinaryService {
   static const int thumbnailWidth = 400;
   static const int detailWidth = 800;
 
-  static const Duration _timeout = Duration(seconds: 30);
-
-  final String _baseUrl;
-  final IdTokenProvider _idTokenProvider;
-  final http.Client _client;
-
-  // ------------------------------------------------------------
-  // UPLOAD
-  // ------------------------------------------------------------
+  final ApiClient _api;
 
   /// Compress the photo, then send it to POST /api/cloudinary/upload.
   Future<CloudinaryImage> uploadImage(String filePath) async {
-    final Uint8List compressed = await _compress(filePath);
-    final Map<String, String> headers = await _authHeaders();
+    final Uint8List bytes = await _compress(filePath);
+    final Map<String, dynamic> json = await _api
+        .postImage<Map<String, dynamic>>(
+          ApiRoutes.cloudinaryUpload,
+          bytes: bytes,
+        );
 
-    final http.MultipartRequest request = http.MultipartRequest(
-      'POST',
-      Uri.parse('$_baseUrl/api/cloudinary/upload'),
-    );
-    request.headers.addAll(headers);
-    request.files.add(
-      http.MultipartFile.fromBytes(
-        'file',
-        compressed,
-        filename: 'photo.jpg',
-        contentType: MediaType('image', 'jpeg'),
-      ),
-    );
-
-    try {
-      final http.StreamedResponse streamed = await _client
-          .send(request)
-          .timeout(_timeout);
-      final http.Response response = await http.Response.fromStream(streamed);
-
-      if (response.statusCode != 200) {
-        throw AppException(_errorMessage(response));
-      }
-
-      final Object? decoded = jsonDecode(response.body);
-      if (decoded is! Map) {
-        throw const AppException(ErrorMessages.photoUpload);
-      }
-
-      final Object? secureUrl = decoded['secureUrl'];
-      final Object? publicId = decoded['publicId'];
-      if (secureUrl is! String ||
-          secureUrl.isEmpty ||
-          publicId is! String ||
-          publicId.isEmpty) {
-        throw const AppException(ErrorMessages.photoUpload);
-      }
-
-      return CloudinaryImage(secureUrl: secureUrl, publicId: publicId);
-    } on AppException {
-      rethrow;
-    } on TimeoutException {
-      throw const AppException(ErrorMessages.network);
-    } on http.ClientException {
-      throw const AppException(ErrorMessages.network);
-    } catch (_) {
+    final Object? secureUrl = json['secureUrl'];
+    final Object? publicId = json['publicId'];
+    if (secureUrl is! String ||
+        secureUrl.isEmpty ||
+        publicId is! String ||
+        publicId.isEmpty) {
       throw const AppException(ErrorMessages.photoUpload);
     }
+
+    return CloudinaryImage(secureUrl: secureUrl, publicId: publicId);
   }
 
   Future<Uint8List> _compress(String filePath) async {
@@ -127,24 +74,6 @@ class CloudinaryService {
     }
   }
 
-  String _errorMessage(http.Response response) {
-    if (response.statusCode == 401) return ErrorMessages.sessionExpired;
-    try {
-      final Object? decoded = jsonDecode(response.body);
-      if (decoded is Map && decoded['error'] is Map) {
-        final Object? message = (decoded['error'] as Map)['message'];
-        if (message is String && message.trim().isNotEmpty) {
-          return message.trim();
-        }
-      }
-    } catch (_) {}
-    return ErrorMessages.photoUpload;
-  }
-
-  // ------------------------------------------------------------
-  // DELIVERY
-  // ------------------------------------------------------------
-
   /// Add f_auto, q_auto and a fixed width to a Cloudinary URL.
   ///
   /// Use [thumbnailWidth] for small tiles and [detailWidth] for full views.
@@ -164,27 +93,5 @@ class CloudinaryService {
     if (rest.startsWith('f_auto,q_auto,w_')) return url;
 
     return '$prefix/f_auto,q_auto,w_$width/$rest';
-  }
-
-  // ------------------------------------------------------------
-  // HEADERS
-  // ------------------------------------------------------------
-
-  Future<Map<String, String>> _authHeaders() async {
-    String? token;
-    try {
-      token = await _idTokenProvider();
-    } catch (_) {
-      token = null;
-    }
-
-    if (token == null || token.isEmpty) {
-      throw const AppException(ErrorMessages.sessionExpired);
-    }
-
-    return <String, String>{
-      'Authorization': 'Bearer $token',
-      'Accept': 'application/json',
-    };
   }
 }
