@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -15,6 +16,10 @@ import '../controller/discover_controller.dart';
 import 'widgets/profile_card.dart';
 
 /// Screen 4: Discover deck with Accept/Decline buttons and swipe.
+///
+/// One ValueNotifier (`_offset`) holds the top card's horizontal position.
+/// The cards behind it follow the same value, so a drag or a fly-out only
+/// rebuilds the cards, not the whole screen.
 class DiscoverView extends StatefulWidget {
   const DiscoverView({super.key});
 
@@ -25,12 +30,19 @@ class DiscoverView extends StatefulWidget {
 class _DiscoverViewState extends State<DiscoverView>
     with SingleTickerProviderStateMixin {
   static const double _swipeThreshold = 95;
+  static const double _stampDistance = 110;
+  static const Duration _flyOutDuration = Duration(milliseconds: 260);
+  static const Duration _snapBackDuration = Duration(milliseconds: 260);
 
   late final DiscoverController _controller;
   late final AnimationController _slide;
   late final Worker _messageWorker;
 
-  Tween<double> _slideTween = Tween<double>(begin: 0, end: 0);
+  /// Horizontal offset of the card on top (px).
+  final ValueNotifier<double> _offset = ValueNotifier<double>(0);
+
+  Tween<double> _offsetTween = Tween<double>(begin: 0, end: 0);
+
   double _dragX = 0;
   bool _animatingOut = false;
   ProfileModel? _exiting;
@@ -40,22 +52,22 @@ class _DiscoverViewState extends State<DiscoverView>
     super.initState();
     _controller = Get.find<DiscoverController>();
     _messageWorker = ever<UiMessage?>(_controller.message, _showMessage);
-    _slide = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 280),
-    )..addListener(_onSlideTick);
+    _slide = AnimationController(vsync: this, duration: _flyOutDuration)
+      ..addListener(_onSlideTick);
   }
 
   @override
   void dispose() {
     _messageWorker.dispose();
     _slide.dispose();
+    _offset.dispose();
     super.dispose();
   }
 
   void _onSlideTick() {
-    if (!mounted) return;
-    setState(() => _dragX = _slideTween.transform(_slide.value));
+    final double x = _offsetTween.transform(_slide.value);
+    _dragX = x;
+    _offset.value = x;
   }
 
   void _showMessage(UiMessage? message) {
@@ -79,7 +91,8 @@ class _DiscoverViewState extends State<DiscoverView>
 
   void _onDragUpdate(DragUpdateDetails details) {
     if (!_canInteract) return;
-    setState(() => _dragX += details.delta.dx);
+    _dragX += details.delta.dx;
+    _offset.value = _dragX;
   }
 
   void _onDragEnd(DragEndDetails details) {
@@ -89,20 +102,16 @@ class _DiscoverViewState extends State<DiscoverView>
     } else if (_dragX < -_swipeThreshold) {
       _commit(Decision.decline);
     } else {
-      _animateDragTo(
-        0,
-        duration: const Duration(milliseconds: 260),
-        curve: Curves.easeOutBack,
-      );
+      _animateTo(offset: 0, duration: _snapBackDuration, curve: Curves.easeOutCubic);
     }
   }
 
-  Future<void> _animateDragTo(
-    double target, {
+  Future<void> _animateTo({
+    required double offset,
     required Duration duration,
-    Curve curve = Curves.easeOut,
+    required Curve curve,
   }) async {
-    _slideTween = Tween<double>(begin: _dragX, end: target);
+    _offsetTween = Tween<double>(begin: _offset.value, end: offset);
     _slide.duration = duration;
     _slide.reset();
     await _slide.forward();
@@ -119,16 +128,19 @@ class _DiscoverViewState extends State<DiscoverView>
       _exiting = card;
     });
     // Start the save at once. The controller removes the card from the deck now,
-    // so the next card is ready when the fly-out ends.
+    // so the next card is ready behind the flying card.
     final Future<void> decisionFuture = _controller.decide(decision);
-    await _animateDragTo(
-      decision == Decision.accept ? flyOut : -flyOut,
-      duration: const Duration(milliseconds: 240),
-      curve: Curves.easeOut,
+    await _animateTo(
+      offset: decision == Decision.accept ? flyOut : -flyOut,
+      duration: _flyOutDuration,
+      curve: Curves.easeOutCubic,
     );
     if (!mounted) return;
+    // The next card has reached the top spot, so it takes over at offset 0
+    // with no jump.
+    _dragX = 0;
+    _offset.value = 0;
     setState(() {
-      _dragX = 0;
       _exiting = null;
       _animatingOut = false;
     });
@@ -163,9 +175,6 @@ class _DiscoverViewState extends State<DiscoverView>
       final ProfileModel? third = deck.length > 2 ? deck[2] : null;
       final ProfileModel? exiting = _exiting;
       if (top == null && exiting == null) return const SizedBox.shrink();
-      final double dragProgress = (_dragX.abs() / 110).clamp(0.0, 1.0);
-      final double progress = exiting != null ? 1.0 : dragProgress;
-      final double topX = exiting == null ? _dragX : 0;
 
       return Padding(
         padding: EdgeInsets.fromLTRB(side, 16, side, 8),
@@ -207,48 +216,21 @@ class _DiscoverViewState extends State<DiscoverView>
                 children: <Widget>[
                   if (third != null)
                     _stackedCard(
+                      key: ValueKey<String>('third-${third.id}'),
                       profile: third,
-                      progress: progress,
                       isThird: true,
                     ),
                   if (next != null)
                     _stackedCard(
+                      key: ValueKey<String>('next-${next.id}'),
                       profile: next,
-                      progress: progress,
                       isThird: false,
                     ),
                   if (top != null)
-                    GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onHorizontalDragStart: _onDragStart,
-                      onHorizontalDragUpdate: _onDragUpdate,
-                      onHorizontalDragEnd: _onDragEnd,
-                      child: Transform.translate(
-                        offset: Offset(topX, 0),
-                        child: Transform.rotate(
-                          angle: topX * 0.05 * math.pi / 180,
-                          child: ProfileCard(
-                            profile: top,
-                            acceptProgress: topX > 0 ? progress : 0,
-                            declineProgress: topX < 0 ? progress : 0,
-                          ),
-                        ),
-                      ),
-                    ),
-                  if (exiting != null)
-                    IgnorePointer(
-                      child: Transform.translate(
-                        offset: Offset(_dragX, 0),
-                        child: Transform.rotate(
-                          angle: _dragX * 0.05 * math.pi / 180,
-                          child: ProfileCard(
-                            profile: exiting,
-                            acceptProgress: _dragX > 0 ? dragProgress : 0,
-                            declineProgress: _dragX < 0 ? dragProgress : 0,
-                          ),
-                        ),
-                      ),
-                    ),
+                    exiting == null
+                        ? _topCard(top)
+                        : RepaintBoundary(child: ProfileCard(profile: top)),
+                  if (exiting != null) _exitingCard(exiting),
                 ],
               ),
             ),
@@ -264,36 +246,100 @@ class _DiscoverViewState extends State<DiscoverView>
     });
   }
 
-  Widget _stackedCard({
-    required ProfileModel profile,
-    required double progress,
-    required bool isThird,
-  }) {
-    final double scale = isThird
-        ? 0.88 + 0.06 * progress
-        : 0.94 + 0.06 * progress;
-    final double dx = isThird ? 14 - 24 * progress : -10 + 10 * progress;
-    final double dy = isThird ? 20 - 10 * progress : 10 - 10 * progress;
-    final double rotation =
-        (isThird ? 4.5 - 8 * progress : -3.5 + 3.5 * progress) * math.pi / 180;
-    final double opacity = isThird
-        ? 0.72 + 0.18 * progress
-        : 0.9 + 0.1 * progress;
-
-    return IgnorePointer(
-      child: Opacity(
-        opacity: opacity,
-        child: Transform.translate(
-          offset: Offset(dx, dy),
-          child: Transform.rotate(
-            angle: rotation,
-            child: Transform.scale(
-              scale: scale,
-              child: ProfileCard(profile: profile, dim: isThird ? 0.15 : 0.05),
+  /// The draggable top card. Follows [_offset] only.
+  Widget _topCard(ProfileModel profile) {
+    return ValueListenableBuilder<double>(
+      valueListenable: _offset,
+      builder: (BuildContext context, double x, Widget? _) {
+        final double progress = (x.abs() / _stampDistance).clamp(0.0, 1.0);
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          dragStartBehavior: DragStartBehavior.down,
+          onHorizontalDragStart: _onDragStart,
+          onHorizontalDragUpdate: _onDragUpdate,
+          onHorizontalDragEnd: _onDragEnd,
+          child: Transform.translate(
+            offset: Offset(x, 0),
+            child: Transform.rotate(
+              angle: x * 0.05 * math.pi / 180,
+              child: RepaintBoundary(
+                child: ProfileCard(
+                  profile: profile,
+                  acceptProgress: x > 0 ? progress : 0,
+                  declineProgress: x < 0 ? progress : 0,
+                ),
+              ),
             ),
           ),
-        ),
+        );
+      },
+    );
+  }
+
+  /// The card that flies out after a swipe or a button tap.
+  Widget _exitingCard(ProfileModel profile) {
+    return ValueListenableBuilder<double>(
+      valueListenable: _offset,
+      builder: (BuildContext context, double x, Widget? _) {
+        final double progress = (x.abs() / _stampDistance).clamp(0.0, 1.0);
+        return IgnorePointer(
+          child: Transform.translate(
+            offset: Offset(x, 0),
+            child: Transform.rotate(
+              angle: x * 0.05 * math.pi / 180,
+              child: RepaintBoundary(
+                child: ProfileCard(
+                  profile: profile,
+                  acceptProgress: x > 0 ? progress : 0,
+                  declineProgress: x < 0 ? progress : 0,
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _stackedCard({
+    required Key key,
+    required ProfileModel profile,
+    required bool isThird,
+  }) {
+    return ValueListenableBuilder<double>(
+      key: key,
+      valueListenable: _offset,
+      child: RepaintBoundary(
+        child: ProfileCard(profile: profile, dim: isThird ? 0.15 : 0.05),
       ),
+      builder: (BuildContext context, double x, Widget? child) {
+        final double progress = (x.abs() / _stampDistance).clamp(0.0, 1.0);
+        final double scale = isThird
+            ? 0.88 + 0.06 * progress
+            : 0.94 + 0.06 * progress;
+        final double dx = isThird ? 14 - 24 * progress : -10 + 10 * progress;
+        final double dy = isThird ? 20 - 10 * progress : 10 - 10 * progress;
+        final double rotation =
+            (isThird ? 4.5 - 8 * progress : -3.5 + 3.5 * progress) *
+            math.pi /
+            180;
+        final double opacity = isThird
+            ? 0.72 + 0.18 * progress
+            : 0.9 + 0.1 * progress;
+
+        return IgnorePointer(
+          child: Opacity(
+            opacity: opacity,
+            child: Transform.translate(
+              offset: Offset(dx, dy),
+              child: Transform.rotate(
+                angle: rotation,
+                child: Transform.scale(scale: scale, child: child),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 

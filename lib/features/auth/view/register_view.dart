@@ -81,7 +81,6 @@ class _RegisterViewState extends State<RegisterView> {
           AuthCard(
             child: Form(
               key: _formKey,
-              autovalidateMode: AutovalidateMode.onUserInteraction,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[

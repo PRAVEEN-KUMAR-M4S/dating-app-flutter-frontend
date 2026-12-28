@@ -100,7 +100,6 @@ class _ProfileViewState extends State<ProfileView> {
           children: <Widget>[
             Text('Profile', style: Theme.of(context).textTheme.headlineMedium),
             const Spacer(),
-            _editPillButton(),
           ],
         ),
         const SizedBox(height: 16),
@@ -177,35 +176,6 @@ class _ProfileViewState extends State<ProfileView> {
         ),
         _accountCard(),
       ],
-    );
-  }
-
-  Widget _editPillButton() {
-    return Material(
-      color: AppColors.coralSoft,
-      borderRadius: BorderRadius.circular(999),
-      child: InkWell(
-        onTap: _profile.startEditing,
-        borderRadius: BorderRadius.circular(999),
-        child: const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Icon(Icons.edit_outlined, size: 14, color: AppColors.coralDark),
-              SizedBox(width: 6),
-              Text(
-                'Edit',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.coralDark,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 
@@ -454,11 +424,7 @@ class _ProfileViewState extends State<ProfileView> {
         const SizedBox(height: 8),
         _avatarSection(),
         const SizedBox(height: 20),
-        Form(
-          key: _formKey,
-          autovalidateMode: AutovalidateMode.onUserInteraction,
-          child: _formCard(),
-        ),
+        Form(key: _formKey, child: _formCard()),
       ],
     );
   }

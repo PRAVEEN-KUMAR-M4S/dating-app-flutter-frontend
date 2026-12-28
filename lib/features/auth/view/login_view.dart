@@ -50,7 +50,6 @@ class _LoginViewState extends State<LoginView> {
           AuthCard(
             child: Form(
               key: _formKey,
-              autovalidateMode: AutovalidateMode.onUserInteraction,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
