@@ -46,25 +46,6 @@ class MatchesView extends StatelessWidget {
                   'My Matches',
                   style: Theme.of(context).textTheme.headlineMedium,
                 ),
-                const SizedBox(width: 10),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 9,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.coralSoft,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    '${matches.length}',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.coralDark,
-                    ),
-                  ),
-                ),
               ],
             ),
             const SizedBox(height: 14),
